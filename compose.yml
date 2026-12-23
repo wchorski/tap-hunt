@@ -1,6 +1,7 @@
 services:
   web:
     image: nginx:latest
+    container_name: tap-hunt
     restart: unless-stopped
     volumes:
       ## only used as the splash page
