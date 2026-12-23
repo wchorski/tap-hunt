@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {scan,fresh,tags,sanitize} from './website/logic.js';
+let s=fresh();
+assert.deepEqual(scan(s,tags[3].id).state,s);
+assert.deepEqual(scan(s,tags[1].id).state,s);
+s=scan(s,tags[0].id).state;assert.equal(s.count,1);
+assert.equal(scan(s,tags[0].id).state.count,1);
+assert.equal(scan(s,tags[2].id).state.count,1);
+s=scan(s,tags[1].id).state;s=scan(s,tags[2].id).state;
+assert.equal(s.count,3);assert.equal(s.unlocked,false);
+s=scan(s,tags[3].id).state;assert.equal(s.unlocked,true);
+assert.deepEqual(scan(s,'invalid').state,s);
+assert.equal(sanitize({count:2,unlocked:true}).unlocked,false);
+console.log('All checkpoint transition tests passed.');

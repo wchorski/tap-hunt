@@ -1,0 +1,22 @@
+services:
+  web:
+    image: nginx:latest
+    restart: unless-stopped
+    volumes:
+      ## only used as the splash page
+      - ./website:/usr/share/nginx/html
+      ## must add line for each asset repo that will live in nextcloud sub folder
+    networks:
+      # - this
+      - proxy
+    # ports:
+    #  - "8888:80"
+    # environment:
+    #  - NGINX_HOST=assets.tawtaw.site
+    #  - NGINX_PORT=80
+
+networks:
+  proxy:  # TODO turn back on when using proxy
+    name: nginx-prox-mgmt-3_default # whatever proxy container network
+    driver: bridge
+    external: true
