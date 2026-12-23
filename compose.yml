@@ -10,8 +10,8 @@ services:
     networks:
       # - this
       - proxy
-    # ports:
-    #  - "8888:80"
+    ports:
+     - "8887:80"
     # environment:
     #  - NGINX_HOST=assets.tawtaw.site
     #  - NGINX_PORT=80
