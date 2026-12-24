@@ -1,5 +1,6 @@
-import {tags,fresh,sanitize,scan,cleanPlayerUrl} from './logic.js?v=4';
-import {remainingVibration,revealVideoName,REVEAL_DURATION,SHARD_HAPTICS,GATEWAY_DURATION,GATEWAY_HAPTICS,GATEWAY_VIDEO,isNewGatewayUnlock} from './reveal.js?v=4';
+import {tags,fresh,sanitize,scan,cleanPlayerUrl,fragmentDescription,nextClue} from './logic.js?v=7';
+import {remainingVibration,revealVideoName,REVEAL_DURATION,SHARD_HAPTICS,GATEWAY_DURATION,GATEWAY_HAPTICS,GATEWAY_VIDEO,isNewGatewayUnlock} from './reveal.js?v=7';
+import {paintElectricity} from './gateway-electric.js?v=7';
 const $=id=>document.getElementById(id);
 const demoMode=new URL(location.href).searchParams.get('demo')==='1';
 const key='taphunt-v1:'+ (demoMode?'demo':'player');
@@ -13,7 +14,15 @@ const random=(n)=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floo
 let time=0,lastTime=0;
 function notice(message){$('notice').textContent=message;$('notice').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$('notice').hidden=true},3800)}
 function persist(){try{localStorage.setItem(key,JSON.stringify(state));saved=true}catch{saved=false}$('saveStatus').innerHTML='<span></span> '+(saved?'Progress saved':'Session only')}
-function update(){
+function updateEnergy(count){
+ const track=$('energyTrack');
+ track.dataset.charge=String(count);
+ track.setAttribute('aria-valuenow',String(count));
+ track.setAttribute('aria-valuetext',count+' of 3 fragments collected');
+ $('energyFill').style.width=(count/3*100)+'%';
+}
+function update(energyCount=state.count){
+ updateEnergy(energyCount);
  $('progressNumber').textContent=state.count+' / 3';
  $('progressFill').style.width=(state.count/3*100)+'%';
  $('inventoryCount').textContent=state.count+' of 3';
@@ -24,15 +33,15 @@ function update(){
  $('stageTitle').textContent=state.unlocked?'You opened the gateway.':state.count===3?'The gateway is ready.':state.count?'The energy is returning.':'Something waits beyond.';
  $('stageDesc').textContent=state.unlocked?'Your hunt has unlocked the animated artwork.':state.count===3?'Follow the final clue and scan the last tag.':'The portal responds to three distinct energy signatures.';
  $('cameraBtn').hidden=!state.unlocked;
- const clue=tags[Math.min(state.count,3)];
+ const clue=nextClue(state);
  $('clueType').textContent=state.unlocked?'HUNT COMPLETE':state.count===3?'FINAL CLUE':state.count===0?'YOUR FIRST CLUE':'YOUR NEXT CLUE';
- $('clueStep').textContent=state.unlocked?'UNLOCKED':'CHECKPOINT 0'+(state.count+1);
+ $('clueStep').textContent=state.unlocked?'UNLOCKED':'CHECKPOINT 0'+(tags.indexOf(clue)+1);
  $('clueHeading').textContent=state.unlocked?'Dimension discovered.':clue.clueTitle;
  $('clueText').textContent=state.unlocked?'All three fragments have reunited. Explore the gateway above or open the camera preview.':clue.clue;
  $('clueHint').textContent=state.unlocked?'The artwork is now yours to explore.':'Find the hidden NFC tag and tap it with your phone.';
  $('fragments').innerHTML='';
  tags.slice(0,3).forEach((tag,i)=>{
-  const found=i<state.count, el=document.createElement('div');
+  const found=state.collected.includes(tag.id), el=document.createElement('div');
   el.className='fragment'+(found?' found':'');el.style.setProperty('--stroke',tag.color);el.style.setProperty('--glow',tag.color+'29');
   const pic=document.createElement('canvas');pic.setAttribute('aria-hidden','true');const label=document.createElement('b');label.textContent=found?tag.name:tag.label;const status=document.createElement('small');status.textContent=found?'Collected':'Not found';
   el.append(pic,label,status);$('fragments').append(el);drawCrystal(pic,tag.color,found,i);
@@ -40,13 +49,21 @@ function update(){
  if(!state.unlocked&&cameraStream)stopCamera();
 }
 function stopHaptics(){try{navigator.vibrate?.(0)}catch{}}
-function showReveal(fragment,message,gateway=false){
+function showReveal(fragment,message,gateway=false,onComplete=null){
  const duration=gateway?GATEWAY_DURATION:REVEAL_DURATION;
  const vibrationPattern=gateway?GATEWAY_HAPTICS:SHARD_HAPTICS;
- const returnToGame=()=>{notice(message);if(gateway)$('stage').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'})};
- if(reduce){document.documentElement.classList.remove('scan-opening');returnToGame();return}
+ const returnToGame=()=>{requestAnimationFrame(()=>requestAnimationFrame(()=>updateEnergy(state.count)));notice(message);if(gateway)$('stage').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'})};
  const overlay=$('shardReveal'),v=$('shardVideo'),skip=$('skipReveal'),start=$('startReveal'),haptic=$('hapticReveal');
- const lastFocus=document.activeElement;let done=false,timer;
+ const story=$('fragmentStory'),continueReveal=$('continueReveal'),description=fragmentDescription(fragment,state);
+ const intro=$('gatewayIntro'),continueGateway=$('continueGateway'),electric=$('gatewayElectricity');
+ const sockets=$('collectedSockets');
+ let introVisible=false,electricFrame=0;
+ const lastFocus=document.activeElement;let done=false,storyVisible=false,timer;
+ story.hidden=true;intro.hidden=true;electric.hidden=true;v.hidden=false;overlay.classList.remove('story-visible','gateway-intro-mode','gateway-cinematic');skip.hidden=false;
+ // The video contains the newly acquired crystal only. Overlay prior crystals using their actual IDs.
+ sockets.hidden=gateway;
+ tags.slice(0,3).forEach(tag=>{$('socket'+tag.name).hidden=gateway||tag.id===fragment.id||!state.collected.includes(tag.id)});
+ skip.textContent=gateway?'Skip':'Skip video';
  revealActive=true;
  overlay.style.setProperty('--shard-color',fragment.color);
  overlay.classList.toggle('gateway-reveal',gateway);
@@ -59,42 +76,79 @@ function showReveal(fragment,message,gateway=false){
  document.querySelector('header.top').inert=true;document.querySelector('main').inert=true;
  overlay.focus({preventScroll:true});
  const finish=()=>{
-  if(done)return;done=true;revealActive=false;clearTimeout(timer);stopHaptics();
+  if(done)return;done=true;revealActive=false;clearTimeout(timer);stopHaptics();cancelAnimationFrame(electricFrame);
   v.onplaying=v.onpause=v.onended=v.onerror=v.onwaiting=null;v.pause();v.removeAttribute('src');v.load();
-  overlay.hidden=true;document.body.classList.remove('revealing');
+  if(onComplete)onComplete();
+  story.hidden=true;intro.hidden=true;electric.hidden=true;sockets.hidden=true;v.hidden=false;overlay.classList.remove('story-visible','gateway-intro-mode','gateway-cinematic');overlay.hidden=true;document.body.classList.remove('revealing');
   document.querySelector('header.top').inert=false;document.querySelector('main').inert=false;
   document.documentElement.classList.remove('scan-opening');
   if(lastFocus&&lastFocus!==document.body)lastFocus.focus?.({preventScroll:true});
   returnToGame();
  };
+ // Freeze the ending underneath the lore until the player has read it.
+ const showStory=()=>{
+  if(done||storyVisible)return;
+  if(!description){finish();return}
+  storyVisible=true;clearTimeout(timer);stopHaptics();
+  v.onplaying=v.onpause=v.onended=v.onerror=v.onwaiting=null;v.pause();
+  skip.hidden=true;start.hidden=true;haptic.hidden=true;
+  $('fragmentLore').textContent=description.lore;
+  $('fragmentClue').textContent=description.clue;
+  story.hidden=false;overlay.classList.add('story-visible');
+  continueReveal.focus({preventScroll:true});
+ };
+ const revealFinished=gateway?finish:showStory;
  const vibrate=()=>{
-  if(done||typeof navigator.vibrate!=='function'||document.hidden||v.paused)return;
+  if(done||storyVisible||introVisible||typeof navigator.vibrate!=='function'||document.hidden||v.paused)return;
   const pattern=remainingVibration(v.currentTime*1000,vibrationPattern);
   if(!pattern.length)return;
   if(navigator.userActivation?.hasBeenActive===false){haptic.hidden=false;return}
   try{haptic.hidden=navigator.vibrate(pattern)!==false}catch{haptic.hidden=false}
  };
  const attemptPlay=()=>{
-  if(done)return;
-  try{const p=v.play();if(p?.catch)p.catch(()=>{if(done)return;start.hidden=false;clearTimeout(timer);timer=setTimeout(finish,duration*1000+1500)})}
-  catch{start.hidden=false;clearTimeout(timer);timer=setTimeout(finish,duration*1000+1500)}
+  if(done||storyVisible||introVisible)return;
+  try{const p=v.play();if(p?.catch)p.catch(()=>{if(done||storyVisible)return;start.hidden=false;clearTimeout(timer);timer=setTimeout(revealFinished,duration*1000+1500)})}
+  catch{start.hidden=false;clearTimeout(timer);timer=setTimeout(revealFinished,duration*1000+1500)}
  };
- skip.onclick=finish;start.onclick=()=>{start.hidden=true;attemptPlay()};haptic.onclick=()=>{haptic.hidden=true;vibrate()};
- overlay.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();finish()}};
- v.onplaying=()=>{if(done)return;start.hidden=true;clearTimeout(timer);timer=setTimeout(finish,Math.max(750,((Number.isFinite(v.duration)?v.duration:duration)-v.currentTime)*1000+900));vibrate()};
- v.onended=finish;v.onerror=finish;v.onpause=stopHaptics;v.onwaiting=stopHaptics;
+ skip.onclick=revealFinished;continueReveal.onclick=finish;start.onclick=()=>{start.hidden=true;attemptPlay()};haptic.onclick=()=>{haptic.hidden=true;vibrate()};
+ overlay.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();if(introVisible)return;if(!gateway&&!storyVisible)showStory();else finish()}};
+ const animateElectricity=()=>{
+  if(done||introVisible||electric.hidden)return;
+  paintElectricity(electric,v.currentTime);
+  electricFrame=requestAnimationFrame(animateElectricity);
+ };
+ v.onplaying=()=>{if(done||storyVisible||introVisible)return;start.hidden=true;clearTimeout(timer);timer=setTimeout(revealFinished,Math.max(750,((Number.isFinite(v.duration)?v.duration:duration)-v.currentTime)*1000+900));if(gateway){electric.hidden=false;cancelAnimationFrame(electricFrame);animateElectricity()}vibrate()};
+ v.onended=revealFinished;v.onerror=revealFinished;v.onpause=stopHaptics;v.onwaiting=stopHaptics;
  v.muted=true;v.defaultMuted=true;v.playsInline=true;
- v.src=gateway?GATEWAY_VIDEO:revealVideoName(fragment.name);
- timer=setTimeout(finish,duration*1000+3500);attemptPlay();
+ const beginVideo=()=>{
+  if(done)return;
+  introVisible=false;intro.hidden=true;v.hidden=false;skip.hidden=false;
+  overlay.classList.remove('gateway-intro-mode');
+  if(gateway)overlay.classList.add('gateway-cinematic');
+  if(reduce){if(gateway)finish();else showStory();return}
+  v.src=gateway?GATEWAY_VIDEO:revealVideoName(fragment.name);
+  timer=setTimeout(revealFinished,duration*1000+3500);attemptPlay();
+ };
+ if(gateway){
+  introVisible=true;intro.hidden=false;v.hidden=true;skip.hidden=true;
+  overlay.classList.add('gateway-intro-mode');
+  tags.slice(0,3).forEach((tag,index)=>drawCrystal($('intro'+tag.name),tag.color,true,index));
+  continueGateway.onclick=beginVideo;
+  continueGateway.focus({preventScroll:true});
+ }else beginVideo();
 }
 function performScan(id){
  if(revealActive)return;
  const previous=state,result=scan(previous,id);
- state=result.state;persist();update();
+ // Commit the unlock only after the convergence briefing and finale are completed.
+ if(isNewGatewayUnlock(previous,result)){
+   update();
+   showReveal(tags[3],result.message,true,()=>{state=result.state;persist();update()});
+   return;
+ }
+ state=result.state;persist();update(result.kind==='collect'?previous.count:state.count);
  if(result.kind==='collect'){
-   showReveal(tags[state.count-1],result.message);
- }else if(isNewGatewayUnlock(previous,result)){
-   showReveal(tags[3],result.message,true);
+   showReveal(tags.find(tag=>tag.id===result.fragmentId),result.message);
  }else{
    document.documentElement.classList.remove('scan-opening');notice(result.message);
    if(result.kind==='unlock'){$('stage').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'})}
@@ -145,7 +199,7 @@ function render(ts){
  ctx.shadowBlur=0;
  for(let i=0;i<(unlocked?260:100);i++){let a=random(i+51)*Math.PI*2+t*(.04+random(i+111)*.2),r=rad*(.75+random(i+483)*(unlocked?.65:.42)),yy=Math.sin(a)*r,xx=Math.cos(a)*r;ctx.fillStyle='hsla('+(190+random(i+227)*112)+',90%,78%,'+(.12+power*.22+random(i+662)*.33)+')';ctx.beginPath();ctx.arc(xx,yy,.35+random(i+36)*(unlocked?2.0:1.2),0,Math.PI*2);ctx.fill()}
  if(unlocked){for(let i=0;i<26;i++){const a=i*.62+t*.15,r=rad*(.1+.55*random(i+529));ctx.save();ctx.translate(Math.cos(a)*r,Math.sin(a)*r*.85);ctx.rotate(a+t*.5);ctx.fillStyle='hsla('+(175+i*12+t*5)%360+',95%,72%,0.55)';ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(3,0);ctx.lineTo(0,8);ctx.lineTo(-3,0);ctx.closePath();ctx.fill();ctx.restore()}}
- for(let i=0;i<3;i++){const a=-Math.PI/2+i*Math.PI*2/3;const x=Math.cos(a)*rad*.67,y=Math.sin(a)*rad*.67;const active=i<state.count;ctx.save();ctx.translate(x,y);ctx.rotate(t*.15+i);const color=tags[i].color;ctx.strokeStyle=active?color:'#8b86b455';ctx.fillStyle=active?color+'66':'#24253a';ctx.shadowBlur=active?18:0;ctx.shadowColor=color;ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(8,0);ctx.lineTo(0,11);ctx.lineTo(-8,0);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}
+ for(let i=0;i<3;i++){const a=-Math.PI/2+i*Math.PI*2/3;const x=Math.cos(a)*rad*.67,y=Math.sin(a)*rad*.67;const active=state.collected.includes(tags[i].id);ctx.save();ctx.translate(x,y);ctx.rotate(t*.15+i);const color=tags[i].color;ctx.strokeStyle=active?color:'#8b86b455';ctx.fillStyle=active?color+'66':'#24253a';ctx.shadowBlur=active?18:0;ctx.shadowColor=color;ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(8,0);ctx.lineTo(0,11);ctx.lineTo(-8,0);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}
  ctx.restore();renderer=requestAnimationFrame(render)
 }
 renderer=requestAnimationFrame(render);
