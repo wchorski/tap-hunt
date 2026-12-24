@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {scan,fresh,tags,sanitize,cleanPlayerUrl,nextClue,fragmentDescription} from './website/logic.js';
+import {scan,fresh,tags,sanitize,cleanPlayerUrl,nextClue,fragmentDescription,availableStartingClues} from './website/logic.js';
 const fragments=tags.slice(0,3);
 const orders=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
 for(const order of orders){
@@ -80,3 +80,19 @@ for(const tag of tags.slice(0,3)){assert.equal(fallbackRevealName(tag.name),'./m
 assert.equal(fallbackRevealName('Gateway',true),'./media/gateway-unlock.webp?v=8');
 console.log('Final reveal timing, electric sweep and unlock eligibility tests passed.');
 
+
+// QR intro allows choosing a missing clue; choosing never awards a fragment.
+assert.deepEqual(availableStartingClues(fresh()).map(t=>t.id),tags.slice(0,3).map(t=>t.id));
+for(const selected of tags.slice(0,3)){
+ const initial=fresh();assert.equal(nextClue(initial,selected.id).id,selected.id);
+ assert.equal(initial.count,0);
+ const acquired=scan(initial,selected.id).state;
+ assert.equal(availableStartingClues(acquired).length,2);
+ assert.notEqual(nextClue(acquired,selected.id).id,selected.id);
+}
+assert.equal(nextClue(fresh(),tags[3].id).id,tags[0].id);
+assert.equal(availableStartingClues({count:3}).length,0);
+assert.equal(nextClue({count:3},tags[1].id).id,tags[3].id);
+assert.equal(cleanPlayerUrl('https://taphunt.thezenithcreative.com/?start=1&utm_source=chatgpt.com'),'https://taphunt.thezenithcreative.com/?start=1');
+assert.equal(cleanPlayerUrl('https://taphunt.thezenithcreative.com/?start=1&tag=k9p3s'),'https://taphunt.thezenithcreative.com/');
+console.log('Entrance clue selection, preserved progress, and start URL passed.');
