@@ -19,3 +19,63 @@ body.revealing main,body.revealing header.top{visibility:hidden}
 .gateway-reveal .reveal-heading {width:min(90%,540px)}
 .gateway-reveal .reveal-heading h2 {font-size:clamp(30px,7vw,50px);text-shadow:0 2px 15px #000,0 0 22px #a48aff}
 .gateway-reveal .reveal-heading p {color:#e4d5ff}
+
+/* Fragment lore holds on the final image. The player decides when to continue. */
+#shardReveal.story-visible #shardVideo{filter:brightness(.76)}
+#shardReveal.story-visible .reveal-heading{top:max(35px,calc(env(safe-area-inset-top) + 18px))}
+.fragment-story{position:absolute;top:max(128px,calc(env(safe-area-inset-top) + 108px));left:50%;transform:translateX(-50%);width:min(calc(100% - 28px),480px);max-height:calc(100% - 158px);overflow:auto;padding:clamp(18px,5vw,26px);border:1px solid color-mix(in srgb,var(--shard-color) 55%,#30334b);border-radius:20px;background:linear-gradient(145deg,#10172aeF,#080a16f2);box-shadow:0 0 32px color-mix(in srgb,var(--shard-color) 18%,transparent),0 10px 40px #000a;backdrop-filter:blur(12px);animation:story-in .38s ease-out both}
+.fragment-story>p{margin:0;color:#f2f3fc;font-size:clamp(16px,4.2vw,18px);line-height:1.55}
+.story-clue{border-top:1px solid color-mix(in srgb,var(--shard-color) 30%,transparent);padding-top:14px;margin-top:16px}
+.story-clue-label{color:var(--shard-color);font-size:12px;font-weight:700;letter-spacing:.17em;margin:0 0 6px}
+#fragmentClue{font-size:clamp(16px,4.3vw,19px);font-weight:650;line-height:1.42;color:var(--shard-color);margin:0}
+.story-continue{width:100%;min-height:48px;margin-top:18px;border:1px solid var(--shard-color);background:var(--shard-color);color:#090d1a;border-radius:9px;font-size:15px;font-weight:750;box-shadow:0 0 18px color-mix(in srgb,var(--shard-color) 20%,transparent)}
+.story-continue:focus-visible{outline:2px solid white;outline-offset:3px}
+@keyframes story-in{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
+
+/* A three-stage electrical charge meter alongside the fragment inventory. */
+.inventory .section-top{gap:12px}
+.inventory .section-top h2{flex:none}
+.inventory-energy{min-width:0;flex:1;display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.inventory-energy #inventoryCount{white-space:nowrap;flex:none;font-variant-numeric:tabular-nums;font-size:12px}
+.energy-track{position:relative;width:100%;max-width:180px;min-width:36px;height:12px;border:1px solid #777b995c;border-radius:8px;background:#080b17;isolation:isolate;--charge-color:#71e2ff;--arc-opacity:.42;--arc-duration:3s;--glow-size:6px}
+.energy-fill{height:100%;width:0%;position:relative;border-radius:7px;background:linear-gradient(90deg,#238cb8,#80edff);box-shadow:0 0 var(--glow-size) var(--charge-color);transition:width .75s cubic-bezier(.22,.8,.24,1),box-shadow .5s;overflow:visible}
+.energy-track[data-charge="2"]{--charge-color:#ba9dff;--arc-opacity:.73;--arc-duration:2.4s;--glow-size:11px;border-color:#ab93ff99}
+.energy-track[data-charge="2"] .energy-fill{background:linear-gradient(90deg,#45d7ff 0%,#8fa8ff 46%,#c7a4ff 100%)}
+.energy-track[data-charge="3"]{--charge-color:#ffcb84;--arc-opacity:1;--arc-duration:1.8s;--glow-size:17px;border-color:#ffd1a5;box-shadow:0 0 12px #eebd8b52}
+.energy-track[data-charge="3"] .energy-fill{background:linear-gradient(90deg,#57e0ff 0%,#b39aff 49%,#ffca80 100%)}
+.energy-dividers{position:absolute;inset:0;pointer-events:none;z-index:2;background:linear-gradient(90deg,transparent calc(33.333% - .6px),#090b16aa calc(33.333% - .6px),#090b16aa calc(33.333% + .6px),transparent calc(33.333% + .6px),transparent calc(66.667% - .6px),#090b16aa calc(66.667% - .6px),#090b16aa calc(66.667% + .6px),transparent calc(66.667% + .6px));border-radius:7px}
+.energy-current{position:absolute;inset:0;border-radius:7px;overflow:hidden;pointer-events:none}
+.energy-current:after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 10%,#fff9 45%,transparent 80%);transform:translateX(-100%);animation:energy-current var(--arc-duration) linear infinite}
+.energy-arc{position:absolute;right:-5px;top:-10px;width:30px;height:29px;background:var(--charge-color);clip-path:polygon(0 42%,28% 46%,39% 2%,47% 37%,67% 17%,63% 48%,98% 40%,70% 64%,73% 96%,52% 65%,44% 88%,36% 58%,0 54%,34% 50%,42% 28%,47% 55%,65% 37%,56% 56%,64% 75%,50% 58%,43% 71%,40% 49%);filter:drop-shadow(0 0 2px #fff);opacity:var(--arc-opacity);animation:energy-sizzle var(--arc-duration) ease-in-out infinite;pointer-events:none}
+.arc-two{right:34%;top:-8px;transform:rotate(24deg);width:24px;height:25px;animation-delay:-.8s}
+.arc-three{right:65%;top:-10px;transform:rotate(-21deg);width:24px;height:25px;animation-delay:-1.2s}
+.energy-track[data-charge="0"] .energy-current,.energy-track[data-charge="0"] .energy-arc,.energy-track[data-charge="1"] .arc-two,.energy-track[data-charge="1"] .arc-three,.energy-track[data-charge="2"] .arc-three{display:none}
+@keyframes energy-current{to{transform:translateX(100%)}}
+@keyframes energy-sizzle{0%,100%{opacity:calc(var(--arc-opacity)*.35);scale:.8}45%{opacity:var(--arc-opacity);scale:1.16}70%{opacity:calc(var(--arc-opacity)*.65);scale:.92}}
+@media(max-width:360px){.inventory .section-top{gap:6px}.inventory .section-top h2{font-size:17px}.inventory-energy{gap:5px}.inventory-energy #inventoryCount{font-size:11px}}
+@media(max-height:460px){.fragment-story{max-height:calc(100% - 100px);padding:14px;top:88px}.story-clue{padding-top:8px;margin-top:8px}.story-continue{margin-top:12px}#shardReveal.story-visible .reveal-heading{top:12px}#shardReveal.story-visible .reveal-heading h2{font-size:29px}}
+@media(prefers-reduced-motion:reduce){.fragment-story,.energy-current:after,.energy-arc{animation:none!important}.energy-fill{transition:none!important}.energy-current{display:none}}
+
+/* The final tag has a separate, deliberate convergence briefing before playback. */
+#gatewayElectricity{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+#shardReveal.gateway-intro-mode{background:radial-gradient(ellipse at 20% 30%,#17445c66,transparent 52%),radial-gradient(ellipse at 85% 41%,#6e398b55,transparent 55%),radial-gradient(ellipse at 50% 90%,#713e2755,transparent 57%),#080b17}
+#shardReveal.gateway-intro-mode .reveal-heading,#shardReveal.gateway-cinematic .reveal-heading{display:none}
+#shardReveal.gateway-cinematic .reveal-actions,#shardReveal.gateway-cinematic .reveal-skip{z-index:2}
+.gateway-intro{position:relative;z-index:3;width:min( calc(100% - 32px),500px);padding:clamp(20px,5vw,34px);max-height:calc(100% - max(30px,env(safe-area-inset-top)) - max(30px,env(safe-area-inset-bottom)));overflow:auto;border:1px solid #b7a6ec68;border-radius:24px;background:linear-gradient(145deg,#181b30ee,#0e1221f7);box-shadow:0 0 54px #a990f32a,0 22px 64px #0008;text-align:center}
+.gateway-intro-kicker{color:#cbbcff;letter-spacing:.17em;font-size:12px;font-weight:750;margin:0 0 10px}
+.gateway-intro h2{font-size:clamp(32px,8vw,46px);letter-spacing:-.055em;line-height:1.05;margin:0 0 18px}
+.convergence-seal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:7px;position:relative;margin:4px auto 24px;max-width:370px;padding-bottom:8px}
+.convergence-seal:before{content:'';position:absolute;left:16%;right:16%;top:41%;height:2px;z-index:0;background:linear-gradient(90deg,#6bdcff,#b79cff,#ffca80);box-shadow:0 0 12px #a78dfa77;opacity:.72}
+.convergence-seal>div{position:relative;min-width:0;z-index:1}
+.convergence-seal canvas{display:block;width:100%;height:88px}
+.convergence-seal span{font-size:12px;font-weight:700;color:var(--fragment-color)}
+.gateway-origin{font-size:clamp(16px,4.1vw,18px);line-height:1.59;color:#e9e9f7;text-align:left;margin:0}
+.gateway-intro .story-continue{margin-top:24px;background:linear-gradient(100deg,#8be6f8,#d3b3ff,#ffd19a);border:0;color:#0b1020;box-shadow:0 0 24px #ba9ff94d}
+@media(max-height:560px){.gateway-intro{padding:16px;max-height:calc(100% - 16px)}.gateway-intro h2{margin-bottom:8px}.convergence-seal{margin-bottom:10px}.convergence-seal canvas{height:60px}.gateway-origin{font-size:15px;line-height:1.4}.gateway-intro .story-continue{margin-top:12px}}
+
+/* Fixed 9:16 phone stage on desktop; on a tall phone the outline hugs the actual viewport. */
+#gatewayElectricity{inset:0 auto 0 50%;width:min(100%,56.25dvh);height:100%;transform:translateX(-50%)}
+#shardReveal.gateway-cinematic .reveal-skip{right:max(14px,env(safe-area-inset-right),calc((100% - 56.25dvh)/2 + 14px))}
+#collectedSockets{position:absolute;left:50%;top:50%;width:min(100%,56.25dvh);height:min(100%,177.7778vw);transform:translate(-50%,-50%);pointer-events:none}
+#collectedSockets img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+#shardReveal.story-visible #collectedSockets{filter:brightness(.76)}

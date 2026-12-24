@@ -10,10 +10,16 @@ export function remainingVibration(elapsedMs,pattern=SHARD_HAPTICS){
  }
  return [];
 }
-export const revealVideoName=name=>'./media/shard-'+name.toLowerCase()+'.mp4?v=3';
+export const revealVideoName=name=>'./media/shard-'+name.toLowerCase()+'.mp4?v=7';
 
-// Stronger pulses at the start of the portal opening (4.28 s) and throughout the finale.
+// Fusion peaks at 3.21 s, the central aperture opens at 3.65 s, and the inward electric sweep begins at 5.6 s.
 export const GATEWAY_DURATION=7;
-export const GATEWAY_HAPTICS=[100,160,100,180,120,180,120,220,160,200,180,180,200,180,240,260,300,300,390,510,470,210,450,200,720,280,390];
-export const GATEWAY_VIDEO='./media/gateway-unlock.mp4?v=4';
+export const GATEWAY_HAPTICS=[90,130,95,145,120,160,150,150,180,180,220,180,240,190,270,220,290,200,320,120,530,170,470,170,420,190,650,190,560];
+export const GATEWAY_VIDEO='./media/gateway-unlock.mp4?v=6';
 export const isNewGatewayUnlock=(previous,result)=>result.kind==='unlock'&&!previous.unlocked&&result.state.unlocked;
+
+// The inward sweep uses the portrait phone viewport, not the full desktop browser.
+export const GATEWAY_OPEN_AT=3.65;
+export const GATEWAY_SWEEP_AT=5.6;
+const smoothstep=x=>{const v=Math.max(0,Math.min(1,x));return v*v*(3-2*v)};
+export const gatewaySweep=t=>smoothstep((t-GATEWAY_SWEEP_AT)/(GATEWAY_DURATION-GATEWAY_SWEEP_AT));
