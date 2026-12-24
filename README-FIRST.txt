@@ -1,5 +1,5 @@
 TAPHUNT | THE ZENITH CREATIVE
-Standalone NFC scavenger hunt — prototype v7 — cinematic final gateway reveal
+Standalone NFC scavenger hunt — prototype v8 — cinematic final gateway reveal
 ===========================================
 
 PURPOSE
@@ -32,6 +32,10 @@ INSTALLATION (FOR THE HOSTING ADMINISTRATOR)
      media/shard-echo.mp4
      media/shard-ember.mp4
      media/gateway-unlock.mp4
+     media/shard-lumen.webp
+     media/shard-echo.webp
+     media/shard-ember.webp
+     media/gateway-unlock.webp
      media/socket-lumen.png
      media/socket-echo.png
      media/socket-ember.png
@@ -69,7 +73,7 @@ required. Back up the current site, then replace the contents of its
 document root with the contents of the new website folder, including
 reveal.js and the entire media folder. The NFC tag identifiers and URLs
 have not changed. The original browser storage key is retained, so
-existing progress remains. Version 7 includes cache-busting query strings
+existing progress remains. Version 8 includes cache-busting query strings
 for the changed stylesheet and app script. It also ignores accidental
 spaces or capitalization in checkpoint codes and removes referral tracking
 parameters from the address bar after loading. If a browser still shows the
@@ -79,8 +83,9 @@ SHARD REVEAL AND HAPTICS
 ----------------------
 Each valid, newly collected artifact automatically shows a five-second
 vertical H.264 MP4 before revealing the updated clue and inventory.
-The video is muted and plays inline. The Skip button returns to the game,
-and if autoplay or media loading fails the application has a safe fallback.
+The video starts automatically, muted and inline, without a Play reveal button.
+If video autoplay is refused or startup fails, a one-shot animated WebP copy
+plays automatically. The Skip button advances to the description.
 Reduced-motion users bypass the video. Duplicate and invalid scans do not
 replay the animation.
 
@@ -92,10 +97,11 @@ when viewed on desktop and fits the phone viewport on mobile. An early final sca
 unlocked gateway does not repeat its video. Skip and reduced-motion settings
 also apply to the finale.
 
-Supported browsers attempt a timed vibration pattern matching the
-colorful kaleidoscopic buildup, particle build and final impact. Android browsers may require a direct
-tap on the web page before vibrating, so Tap for vibration appears when
-supported hardware needs user activation. iPhone Safari does not provide
+Supported browsers attempt continuous vibration for each five-second shard
+reveal, and two-second pulses with short rests during the seven-second
+finale. Haptics stop at the description/main page, when playback pauses or
+when the page is hidden. Android browsers may require a direct tap on the
+web page before vibrating, so Tap for vibration appears only when needed. iPhone Safari does not provide
 the standard web Vibration API. Some other browsers or device settings
 also disable it. In those cases the visual reveal still works.
 
