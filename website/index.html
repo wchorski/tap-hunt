@@ -6,17 +6,58 @@
 <meta name="theme-color" content="#0b0c17">
 <meta name="description" content="Collect three energy fragments to unlock the Hidden Dimension. An interactive scavenger hunt by The Zenith Creative.">
 <title>TapHunt | The Zenith Creative</title>
-<link rel="stylesheet" href="./style.css?v=8">
-<script>if(new URLSearchParams(location.search).has('tag')){document.documentElement.classList.add('scan-opening');setTimeout(()=>document.documentElement.classList.remove('scan-opening'),12000)}</script>
-<script type="module" src="./app.js?v=8"></script>
+<link rel="stylesheet" href="./style.css?v=9">
+<script>const entry=new URLSearchParams(location.search);if(entry.has('tag')){document.documentElement.classList.add('scan-opening');setTimeout(()=>document.documentElement.classList.remove('scan-opening'),12000)}else if(entry.get('start')==='1'){document.documentElement.classList.add('welcome-opening')}</script>
+<script type="module" src="./app.js?v=9"></script>
 </head>
 <body>
 <header class="top">
   <a class="brand" href="./" aria-label="TapHunt home"><span class="brand-mark"><span></span><span></span><span></span></span><span>THE ZENITH<br><strong>CREATIVE</strong></span></a>
   <div class="top-right"><span class="save-indicator" id="saveStatus"><span></span> Progress saved</span><button class="quiet" id="resetBtn">Restart</button></div>
 </header>
-<main>
-  <div class="game-heading"><div><p class="eyebrow">THE ZENITH CREATIVE · INTERACTIVE EXPERIENCE</p><h1>TapHunt<span>.</span></h1><p class="intro">Tap into the unknown. Follow the clues, gather three energy fragments and open the gateway.</p></div><div class="progress-badge"><b id="progressNumber">0 / 3</b><span>Fragments found</span><div class="progress-track"><div id="progressFill"></div></div></div></div>
+<section class="hunt-welcome" id="huntWelcome" aria-labelledby="welcomeTitle" hidden>
+  <div class="welcome-world">
+    <div class="welcome-world-copy">
+      <p class="eyebrow">TAPHUNT · THE HIDDEN DIMENSION</p>
+      <h1 id="welcomeTitle">Tap into the <span>unknown.</span></h1>
+      <p>A gateway to another dimension has shattered. Three energy fragments are hidden nearby, waiting to be reunited. Your phone is the key to restoring the Gateway.</p>
+    </div>
+    <div class="welcome-art" aria-hidden="true">
+      <div class="welcome-orbit orbit-one"></div><div class="welcome-orbit orbit-two"></div><div class="welcome-orbit orbit-three"></div>
+      <div class="welcome-gem" style="--gem:#6bdcff"><canvas id="welcomeLumen"></canvas><span>Lumen</span></div>
+      <div class="welcome-gem" style="--gem:#b79cff"><canvas id="welcomeEcho"></canvas><span>Echo</span></div>
+      <div class="welcome-gem" style="--gem:#ffca80"><canvas id="welcomeEmber"></canvas><span>Ember</span></div>
+    </div>
+    <div class="welcome-instructions">
+      <h2>How to play</h2>
+      <ol>
+        <li><strong>Choose a clue.</strong> Start with any of the three missing fragments.</li>
+        <li><strong>Find and tap.</strong> Find the hidden NFC tag, hold your phone near it, and open the link. Watch the fragment reveal and follow the next clue.</li>
+        <li><strong>Unlock the Gateway.</strong> Collect all three fragments in any order, solve the final clue, and tap the last hidden tag.</li>
+      </ol>
+      <p class="welcome-tip">Keep using the same browser throughout the hunt. No app download is needed.</p>
+    </div>
+  </div>
+  <div class="welcome-route">
+    <p class="eyebrow" id="welcomeStatus">YOUR FIRST CLUE</p>
+    <h2 id="routeHeading">Choose your starting fragment.</h2>
+    <p id="routeNote">Where will your journey begin? Select one of the three fragments to reveal its clue.</p>
+    <div class="start-select" id="startSelectWrap">
+      <label for="startClue">Choose a fragment</label>
+      <div class="start-select-field"><select id="startClue" aria-describedby="routeNote"><option value="">Select a fragment…</option></select><span aria-hidden="true"></span></div>
+    </div>
+    <article id="startClueCard" class="start-clue-card" aria-live="polite" hidden>
+      <div class="start-clue-label" id="startClueLabel"></div>
+      <h3 id="startClueTitle"></h3>
+      <p id="startClueText"></p>
+    </article>
+    <button id="beginHunt" class="begin-hunt" disabled>Begin hunt</button>
+    <p class="welcome-progress" id="welcomeProgress" hidden></p>
+  </div>
+  <footer class="welcome-footer"><span>THE ZENITH CREATIVE</span><span>Interactive art experience</span></footer>
+</section>
+<main id="huntGame">
+  <div class="game-heading"><div><p class="eyebrow">THE ZENITH CREATIVE · INTERACTIVE EXPERIENCE</p><h1>TapHunt<span>.</span></h1><p class="intro">Tap into the unknown. Follow the clues, gather three energy fragments and open the gateway. <a href="?start=1" class="how-to-play" id="introLink">How to play</a></p></div><div class="progress-badge"><b id="progressNumber">0 / 3</b><span>Fragments found</span><div class="progress-track"><div id="progressFill"></div></div></div></div>
   <section class="stage" id="stage" aria-label="The gateway">
     <canvas id="portal" aria-hidden="true"></canvas>
     <div class="stage-top"><span class="status-pill" id="portalStatus"><span></span> Gateway dormant</span><span class="small-text" id="stageLabel">Awaiting fragments</span></div>

@@ -1,5 +1,5 @@
 TAPHUNT | THE ZENITH CREATIVE
-Standalone NFC scavenger hunt — prototype v8 — cinematic final gateway reveal
+Standalone NFC scavenger hunt — prototype v9 — cinematic final gateway reveal
 ===========================================
 
 PURPOSE
@@ -73,7 +73,7 @@ required. Back up the current site, then replace the contents of its
 document root with the contents of the new website folder, including
 reveal.js and the entire media folder. The NFC tag identifiers and URLs
 have not changed. The original browser storage key is retained, so
-existing progress remains. Version 8 includes cache-busting query strings
+existing progress remains. Version 9 includes cache-busting query strings
 for the changed stylesheet and app script. It also ignores accidental
 spaces or capitalization in checkpoint codes and removes referral tracking
 parameters from the address bar after loading. If a browser still shows the
@@ -177,3 +177,15 @@ deployment, add server-side anonymous sessions and checkpoint validation,
 secure access to final artwork assets, real AR tracking, and device testing.
 
 No external platform is required for these website files.
+
+ENTRANCE QR CODE (new in v9)
+---------------------------
+Print a QR code pointing to:
+https://taphunt.thezenithcreative.com/?start=1
+
+This opens the welcome guide and lets a new player select any of the three
+starting clues. Selecting a clue does NOT award a crystal or unlock any tag.
+A returning player can select from remaining fragments or resume the Gateway.
+The standard four NFC URLs remain unchanged, and NFC scans skip the welcome
+screen. After starting, the selected clue is saved in the same browser until
+the next unique fragment is acquired. The intro is also linked from How to play.

@@ -79,3 +79,54 @@ body.revealing main,body.revealing header.top{visibility:hidden}
 #collectedSockets{position:absolute;left:50%;top:50%;width:min(100%,56.25dvh);height:min(100%,177.7778vw);transform:translate(-50%,-50%);pointer-events:none}
 #collectedSockets img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
 #shardReveal.story-visible #collectedSockets{filter:brightness(.76)}
+
+/* Entrance: the QR starts in a welcoming story and clue selection, not in a scan. */
+.welcome-opening #huntGame,.welcome-opening #huntWelcome[hidden]{display:none!important}
+.welcome-open #resetBtn{display:none}
+.how-to-play{display:inline-block;color:#c7b8ff;text-decoration:underline;text-underline-offset:3px;margin-left:6px;font-weight:650}
+.hunt-welcome{max-width:1180px;margin:auto;padding:26px 30px 0;display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:24px;align-items:start}
+.welcome-world,.welcome-route{border:1px solid #847baf55;border-radius:24px;background:linear-gradient(145deg,#17192c,#10121f);box-shadow:0 15px 70px #04040c70;min-width:0;overflow:hidden}
+.welcome-world{position:relative;padding:30px;background:radial-gradient(ellipse at 50% 23%,#34205065,transparent 56%),linear-gradient(150deg,#171a2d,#0a0c19)}
+.welcome-world .eyebrow,.welcome-route .eyebrow{font-size:12px}
+.welcome-world h1{font-size:clamp(42px,5.2vw,68px);line-height:1.01;letter-spacing:-.07em;margin:0 0 16px;font-weight:800}
+.welcome-world h1 span{color:#bca2ff}
+.welcome-world-copy>p:last-child{color:#d8d7e8;line-height:1.58;margin:0}
+.welcome-art{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));position:relative;align-items:center;isolation:isolate;gap:3px;margin:19px 0 24px;overflow:hidden;min-height:180px;background:radial-gradient(ellipse at 50% 54%,#4e319a42,transparent 65%);border-radius:18px}
+.welcome-orbit{position:absolute;z-index:-1;inset:13% 4%;border:1px solid #d0b6ff40;border-radius:50%;transform:rotate(-15deg)}
+.orbit-two{transform:rotate(15deg);border-color:#72ddff44;inset:20% 0}
+.orbit-three{transform:rotate(0);border-color:#ffcc8050;inset:28% 10%}
+.welcome-gem{position:relative;text-align:center;z-index:1}
+.welcome-gem canvas{display:block;width:100%;height:136px}
+.welcome-gem span{display:block;color:var(--gem);font-size:14px;font-weight:750;letter-spacing:.035em}
+.welcome-instructions h2,.welcome-route h2{letter-spacing:-.045em;margin:0;font-size:clamp(24px,3.1vw,34px)}
+.welcome-instructions ol{list-style:none;counter-reset:steps;margin:17px 0;padding:0;display:grid;gap:13px}
+.welcome-instructions li{counter-increment:steps;position:relative;color:#d2d3e6;padding-left:40px;font-size:15px;line-height:1.5;min-height:32px}
+.welcome-instructions li:before{content:counter(steps);position:absolute;left:0;top:0;display:grid;place-items:center;background:#b69cff18;border:1px solid #b69cff55;color:#d8caff;font-size:14px;font-weight:750;width:29px;height:29px;border-radius:9px}
+.welcome-instructions strong{color:#fff}
+.welcome-tip{border-top:1px solid var(--border);padding-top:15px;margin:16px 0 0;font-size:14px;color:var(--muted);line-height:1.45}
+.welcome-route{padding:28px;position:sticky;top:15px}
+.welcome-route>p:not(.eyebrow){color:#b9bbd1;line-height:1.55;margin:12px 0 19px}
+.start-select label{display:block;font-weight:700;font-size:14px;margin:0 0 8px;color:#e4d8ff}
+.start-select-field{position:relative}
+.start-select select{appearance:none;-webkit-appearance:none;display:block;width:100%;min-height:54px;background:#0b0c1a;color:#f5f6ff;border:1px solid #a58de861;border-radius:12px;padding:12px 44px 12px 15px;font:inherit;font-weight:650;cursor:pointer}
+.start-select select:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+.start-select-field span{position:absolute;width:10px;height:10px;border-bottom:2px solid #c6b5ff;border-right:2px solid #c6b5ff;right:19px;top:calc(50% - 7px);transform:rotate(45deg);pointer-events:none}
+.start-clue-card{margin:18px 0 0;border:1px solid color-mix(in srgb,var(--choice-color) 42%,transparent);border-radius:15px;background:radial-gradient(ellipse at 0% 0%,color-mix(in srgb,var(--choice-color) 14%,transparent),transparent 85%),#0c0d1c;padding:19px;box-shadow:0 0 20px color-mix(in srgb,var(--choice-color) 8%,transparent)}
+.start-clue-label{color:var(--choice-color);font-size:12px;font-weight:750;text-transform:uppercase;letter-spacing:.12em;margin:0 0 10px}
+.start-clue-card h3{font-size:21px;letter-spacing:-.03em;margin:0 0 10px}
+.start-clue-card p{font-size:17px;line-height:1.55;color:#e4e6f5;margin:0}
+.begin-hunt{display:block;width:100%;min-height:53px;margin-top:22px;border:0;border-radius:13px;background:linear-gradient(100deg,#86e2f7,#c9acff,#ffd099);color:#111425;font-weight:800;font-size:17px;box-shadow:0 0 26px #a58de82c}
+.begin-hunt:disabled{background:#2c2d44;color:#9da0b7;box-shadow:none;cursor:default}
+.welcome-route .welcome-progress{margin:14px 0 0;font-size:13px;color:#bbc4df}
+.welcome-footer{grid-column:1/-1;padding:0 0 25px}
+@media(max-width:700px){
+ .hunt-welcome{padding:14px 16px 0;display:flex;flex-direction:column;gap:14px}
+ .welcome-world,.welcome-route{width:100%;padding:21px;border-radius:19px;position:relative;top:auto}
+ .welcome-world h1{font-size:clamp(41px,11vw,57px)}
+ .welcome-art{min-height:118px;margin:12px 0 19px}
+ .welcome-gem canvas{height:100px}
+ .welcome-gem span{font-size:13px}
+ .welcome-instructions li{font-size:14px;padding-left:36px}
+ .welcome-route h2{font-size:28px}
+ .welcome-footer{width:100%;padding:6px 0 24px}
+}
