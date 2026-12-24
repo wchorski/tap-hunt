@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {scan,fresh,tags,sanitize} from './website/logic.js';
+import {scan,fresh,tags,sanitize,cleanPlayerUrl} from './website/logic.js';
 let s=fresh();
 assert.deepEqual(scan(s,tags[3].id).state,s);
 assert.deepEqual(scan(s,tags[1].id).state,s);
@@ -11,4 +11,36 @@ assert.equal(s.count,3);assert.equal(s.unlocked,false);
 s=scan(s,tags[3].id).state;assert.equal(s.unlocked,true);
 assert.deepEqual(scan(s,'invalid').state,s);
 assert.equal(sanitize({count:2,unlocked:true}).unlocked,false);
+assert.equal(scan(fresh(),' V7M2Q ').kind,'collect');
+assert.equal(scan({count:1},' X4R8C ').kind,'collect');
+assert.equal(scan(fresh(),null).kind,'error');
 console.log('All checkpoint transition tests passed.');
+
+const {remainingVibration,SHARD_HAPTICS,revealVideoName,REVEAL_DURATION}=await import('./website/reveal.js');
+assert.deepEqual(remainingVibration(0),SHARD_HAPTICS);
+assert.deepEqual(remainingVibration(100),[0,100,...SHARD_HAPTICS.slice(2)]);
+assert.deepEqual(remainingVibration(5000),[]);
+assert.equal(revealVideoName('Lumen'),'./media/shard-lumen.mp4?v=3');
+assert.equal(revealVideoName('Echo'),'./media/shard-echo.mp4?v=3');
+assert.equal(revealVideoName('Ember'),'./media/shard-ember.mp4?v=3');
+assert.equal(REVEAL_DURATION,5);
+assert.equal(SHARD_HAPTICS.slice(0,-1).reduce((a,b)=>a+b,0),4400);
+console.log('Reveal video and haptic timing tests passed.');
+
+assert.equal(cleanPlayerUrl('https://taphunt.thezenithcreative.com/?utm_source=chatgpt.com'),'https://taphunt.thezenithcreative.com/');
+assert.equal(cleanPlayerUrl('https://taphunt.thezenithcreative.com/?tag=x4r8c&utm_source=chatgpt.com'),'https://taphunt.thezenithcreative.com/');
+assert.equal(cleanPlayerUrl('https://taphunt.thezenithcreative.com/?demo=1&utm_medium=referral'),'https://taphunt.thezenithcreative.com/?demo=1');
+console.log('Clean URL tests passed.');
+
+const {GATEWAY_DURATION,GATEWAY_HAPTICS,GATEWAY_VIDEO,isNewGatewayUnlock}=await import('./website/reveal.js');
+assert.equal(GATEWAY_DURATION,7);
+assert.equal(GATEWAY_VIDEO,'./media/gateway-unlock.mp4?v=4');
+assert.equal(GATEWAY_HAPTICS.reduce((a,b)=>a+b,0),7000);
+assert.equal(GATEWAY_HAPTICS.slice(0,20).reduce((a,b)=>a+b,0),4280);
+assert.deepEqual(remainingVibration(4280,GATEWAY_HAPTICS),GATEWAY_HAPTICS.slice(20));
+assert.deepEqual(remainingVibration(7000,GATEWAY_HAPTICS),[]);
+let incomplete={count:2,unlocked:false},ready={count:3,unlocked:false},done={count:3,unlocked:true};
+assert.equal(isNewGatewayUnlock(incomplete,scan(incomplete,tags[3].id)),false);
+assert.equal(isNewGatewayUnlock(ready,scan(ready,tags[3].id)),true);
+assert.equal(isNewGatewayUnlock(done,scan(done,tags[3].id)),false);
+console.log('Final reveal timing and unlock eligibility tests passed.');
