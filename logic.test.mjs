@@ -41,13 +41,15 @@ console.log('All six fragment orders, duplicate prevention, dynamic clues, and m
 
 const {remainingVibration,SHARD_HAPTICS,revealVideoName,REVEAL_DURATION}=await import('./website/reveal.js');
 assert.deepEqual(remainingVibration(0),SHARD_HAPTICS);
-assert.deepEqual(remainingVibration(100),[0,100,...SHARD_HAPTICS.slice(2)]);
+assert.deepEqual(SHARD_HAPTICS,[5000]);
+assert.deepEqual(remainingVibration(100),[4900]);
+assert.deepEqual(remainingVibration(4999),[1]);
 assert.deepEqual(remainingVibration(5000),[]);
 assert.equal(revealVideoName('Lumen'),'./media/shard-lumen.mp4?v=7');
 assert.equal(revealVideoName('Echo'),'./media/shard-echo.mp4?v=7');
 assert.equal(revealVideoName('Ember'),'./media/shard-ember.mp4?v=7');
 assert.equal(REVEAL_DURATION,5);
-assert.equal(SHARD_HAPTICS.slice(0,-1).reduce((a,b)=>a+b,0),4400);
+assert.equal(SHARD_HAPTICS.reduce((a,b)=>a+b,0),REVEAL_DURATION*1000);
 console.log('Reveal video and haptic timing tests passed.');
 
 assert.equal(cleanPlayerUrl('https://taphunt.thezenithcreative.com/?utm_source=chatgpt.com'),'https://taphunt.thezenithcreative.com/');
@@ -55,12 +57,14 @@ assert.equal(cleanPlayerUrl('https://taphunt.thezenithcreative.com/?tag=x4r8c&ut
 assert.equal(cleanPlayerUrl('https://taphunt.thezenithcreative.com/?demo=1&utm_medium=referral'),'https://taphunt.thezenithcreative.com/?demo=1');
 console.log('Clean URL tests passed.');
 
-const {GATEWAY_DURATION,GATEWAY_HAPTICS,GATEWAY_VIDEO,isNewGatewayUnlock,gatewaySweep,GATEWAY_OPEN_AT,GATEWAY_SWEEP_AT}=await import('./website/reveal.js');
+const {GATEWAY_DURATION,GATEWAY_HAPTICS,GATEWAY_VIDEO,isNewGatewayUnlock,gatewaySweep,GATEWAY_OPEN_AT,GATEWAY_SWEEP_AT,fallbackRevealName}=await import('./website/reveal.js');
 assert.equal(GATEWAY_DURATION,7);
 assert.equal(GATEWAY_VIDEO,'./media/gateway-unlock.mp4?v=6');
 assert.equal(GATEWAY_HAPTICS.reduce((a,b)=>a+b,0),7000);
-assert.equal(GATEWAY_HAPTICS.slice(0,20).reduce((a,b)=>a+b,0),3650);
-assert.deepEqual(remainingVibration(3650,GATEWAY_HAPTICS),GATEWAY_HAPTICS.slice(20));
+assert.deepEqual(GATEWAY_HAPTICS,[2000,150,2000,150,2000,150,550]);
+assert.deepEqual(remainingVibration(2000,GATEWAY_HAPTICS),[0,150,2000,150,2000,150,550]);
+assert.deepEqual(remainingVibration(2100,GATEWAY_HAPTICS),[0,50,2000,150,2000,150,550]);
+assert.deepEqual(remainingVibration(3650,GATEWAY_HAPTICS),[500,150,2000,150,550]);
 assert.deepEqual(remainingVibration(7000,GATEWAY_HAPTICS),[]);
 let incomplete={count:2,unlocked:false},ready={count:3,unlocked:false},done={count:3,unlocked:true};
 assert.equal(isNewGatewayUnlock(incomplete,scan(incomplete,tags[3].id)),false);
@@ -71,6 +75,8 @@ assert.equal(GATEWAY_SWEEP_AT,5.6);
 assert.equal(gatewaySweep(5.59),0);
 assert.ok(Math.abs(gatewaySweep(6.3)-.5)<1e-6);
 assert.equal(gatewaySweep(7),1);
-assert.equal(GATEWAY_HAPTICS.slice(0,26).reduce((a,b)=>a+b,0),5600);
+assert.deepEqual(remainingVibration(6450,GATEWAY_HAPTICS),[550]);
+for(const tag of tags.slice(0,3)){assert.equal(fallbackRevealName(tag.name),'./media/shard-'+tag.name.toLowerCase()+'.webp?v=8')}
+assert.equal(fallbackRevealName('Gateway',true),'./media/gateway-unlock.webp?v=8');
 console.log('Final reveal timing, electric sweep and unlock eligibility tests passed.');
 
