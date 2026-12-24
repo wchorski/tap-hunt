@@ -1,6 +1,6 @@
-import {tags,fresh,sanitize,scan,cleanPlayerUrl,fragmentDescription,nextClue} from './logic.js?v=7';
-import {remainingVibration,revealVideoName,REVEAL_DURATION,SHARD_HAPTICS,GATEWAY_DURATION,GATEWAY_HAPTICS,GATEWAY_VIDEO,isNewGatewayUnlock} from './reveal.js?v=7';
-import {paintElectricity} from './gateway-electric.js?v=7';
+import {tags,fresh,sanitize,scan,cleanPlayerUrl,fragmentDescription,nextClue} from './logic.js?v=8';
+import {remainingVibration,revealVideoName,REVEAL_DURATION,SHARD_HAPTICS,GATEWAY_DURATION,GATEWAY_HAPTICS,GATEWAY_VIDEO,isNewGatewayUnlock,fallbackRevealName} from './reveal.js?v=8';
+import {paintElectricity} from './gateway-electric.js?v=8';
 const $=id=>document.getElementById(id);
 const demoMode=new URL(location.href).searchParams.get('demo')==='1';
 const key='taphunt-v1:'+ (demoMode?'demo':'player');
@@ -53,14 +53,14 @@ function showReveal(fragment,message,gateway=false,onComplete=null){
  const duration=gateway?GATEWAY_DURATION:REVEAL_DURATION;
  const vibrationPattern=gateway?GATEWAY_HAPTICS:SHARD_HAPTICS;
  const returnToGame=()=>{requestAnimationFrame(()=>requestAnimationFrame(()=>updateEnergy(state.count)));notice(message);if(gateway)$('stage').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'})};
- const overlay=$('shardReveal'),v=$('shardVideo'),skip=$('skipReveal'),start=$('startReveal'),haptic=$('hapticReveal');
+ const overlay=$('shardReveal'),v=$('shardVideo'),fallback=$('revealFallback'),skip=$('skipReveal'),haptic=$('hapticReveal');
  const story=$('fragmentStory'),continueReveal=$('continueReveal'),description=fragmentDescription(fragment,state);
  const intro=$('gatewayIntro'),continueGateway=$('continueGateway'),electric=$('gatewayElectricity');
  const sockets=$('collectedSockets');
- let introVisible=false,electricFrame=0;
+ let introVisible=false,electricFrame=0,mode='idle',fallbackStart=0,buffering=false;
  const lastFocus=document.activeElement;let done=false,storyVisible=false,timer;
- story.hidden=true;intro.hidden=true;electric.hidden=true;v.hidden=false;overlay.classList.remove('story-visible','gateway-intro-mode','gateway-cinematic');skip.hidden=false;
- // The video contains the newly acquired crystal only. Overlay prior crystals using their actual IDs.
+ story.hidden=true;intro.hidden=true;electric.hidden=true;v.hidden=false;fallback.hidden=true;fallback.removeAttribute('src');overlay.classList.remove('story-visible','gateway-intro-mode','gateway-cinematic');skip.hidden=false;
+ // The video contains only the new shard. Overlay already-collected crystal IDs.
  sockets.hidden=gateway;
  tags.slice(0,3).forEach(tag=>{$('socket'+tag.name).hidden=gateway||tag.id===fragment.id||!state.collected.includes(tag.id)});
  skip.textContent=gateway?'Skip':'Skip video';
@@ -70,14 +70,40 @@ function showReveal(fragment,message,gateway=false,onComplete=null){
  overlay.setAttribute('aria-label',gateway?'Gateway unlock reveal':'Fragment reveal');
  $('revealLabel').textContent=gateway?'GATEWAY ACTIVATED':'FRAGMENT ACQUIRED';
  $('revealName').textContent=gateway?'Hidden Dimension':fragment.name;
- overlay.hidden=false;start.hidden=true;haptic.hidden=true;
+ overlay.hidden=false;haptic.hidden=true;
  document.body.classList.add('revealing');
  document.documentElement.classList.remove('scan-opening');
  document.querySelector('header.top').inert=true;document.querySelector('main').inert=true;
  overlay.focus({preventScroll:true});
+ const active=()=>!done&&!storyVisible&&!introVisible;
+ const clearVideoHandlers=()=>{v.onplaying=v.onpause=v.onended=v.onerror=v.onwaiting=null};
+ const elapsed=()=>mode==='image'?Math.min(duration,(performance.now()-fallbackStart)/1000):Math.min(duration,v.currentTime||0);
+ const isPlaying=()=>active()&&(mode==='image'||(mode==='video'&&!buffering&&!v.paused&&!v.ended&&v.readyState>=2));
+ const vibrate=()=>{
+  if(!isPlaying()||document.hidden||typeof navigator.vibrate!=='function'){haptic.hidden=true;return}
+  const pattern=remainingVibration(elapsed()*1000,vibrationPattern);
+  if(!pattern.length){haptic.hidden=true;return}
+  // NFC/QR navigation may not grant sticky activation to the new document.
+  // Keep playback independent of vibration; only request an optional tap if necessary.
+  if(navigator.userActivation?.hasBeenActive===false){haptic.hidden=false;return}
+  try{
+   const ok=navigator.vibrate(pattern);
+   haptic.hidden=ok!==false||navigator.userActivation?.hasBeenActive===true;
+  }catch{haptic.hidden=true}
+ };
+ const visibility=()=>{
+  if(document.hidden){stopHaptics();return}
+  if(mode==='image'&&elapsed()>=duration){revealFinished();return}
+  if(isPlaying())vibrate();
+ };
+ const stopPlayback=()=>{
+  clearTimeout(timer);stopHaptics();cancelAnimationFrame(electricFrame);electricFrame=0;
+  document.removeEventListener('visibilitychange',visibility);
+  clearVideoHandlers();fallback.onload=fallback.onerror=null;haptic.hidden=true;v.pause();
+ };
  const finish=()=>{
-  if(done)return;done=true;revealActive=false;clearTimeout(timer);stopHaptics();cancelAnimationFrame(electricFrame);
-  v.onplaying=v.onpause=v.onended=v.onerror=v.onwaiting=null;v.pause();v.removeAttribute('src');v.load();
+  if(done)return;done=true;revealActive=false;stopPlayback();
+  v.removeAttribute('src');v.load();fallback.removeAttribute('src');fallback.hidden=true;
   if(onComplete)onComplete();
   story.hidden=true;intro.hidden=true;electric.hidden=true;sockets.hidden=true;v.hidden=false;overlay.classList.remove('story-visible','gateway-intro-mode','gateway-cinematic');overlay.hidden=true;document.body.classList.remove('revealing');
   document.querySelector('header.top').inert=false;document.querySelector('main').inert=false;
@@ -85,49 +111,73 @@ function showReveal(fragment,message,gateway=false,onComplete=null){
   if(lastFocus&&lastFocus!==document.body)lastFocus.focus?.({preventScroll:true});
   returnToGame();
  };
- // Freeze the ending underneath the lore until the player has read it.
+ // Pause on the final frame beneath the lore. No vibration while the clue is read.
  const showStory=()=>{
   if(done||storyVisible)return;
   if(!description){finish();return}
-  storyVisible=true;clearTimeout(timer);stopHaptics();
-  v.onplaying=v.onpause=v.onended=v.onerror=v.onwaiting=null;v.pause();
-  skip.hidden=true;start.hidden=true;haptic.hidden=true;
+  storyVisible=true;stopPlayback();skip.hidden=true;
   $('fragmentLore').textContent=description.lore;
   $('fragmentClue').textContent=description.clue;
   story.hidden=false;overlay.classList.add('story-visible');
   continueReveal.focus({preventScroll:true});
  };
  const revealFinished=gateway?finish:showStory;
- const vibrate=()=>{
-  if(done||storyVisible||introVisible||typeof navigator.vibrate!=='function'||document.hidden||v.paused)return;
-  const pattern=remainingVibration(v.currentTime*1000,vibrationPattern);
-  if(!pattern.length)return;
-  if(navigator.userActivation?.hasBeenActive===false){haptic.hidden=false;return}
-  try{haptic.hidden=navigator.vibrate(pattern)!==false}catch{haptic.hidden=false}
- };
- const attemptPlay=()=>{
-  if(done||storyVisible||introVisible)return;
-  try{const p=v.play();if(p?.catch)p.catch(()=>{if(done||storyVisible)return;start.hidden=false;clearTimeout(timer);timer=setTimeout(revealFinished,duration*1000+1500)})}
-  catch{start.hidden=false;clearTimeout(timer);timer=setTimeout(revealFinished,duration*1000+1500)}
- };
- skip.onclick=revealFinished;continueReveal.onclick=finish;start.onclick=()=>{start.hidden=true;attemptPlay()};haptic.onclick=()=>{haptic.hidden=true;vibrate()};
- overlay.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();if(introVisible)return;if(!gateway&&!storyVisible)showStory();else finish()}};
  const animateElectricity=()=>{
-  if(done||introVisible||electric.hidden)return;
-  paintElectricity(electric,v.currentTime);
+  if(!active()||electric.hidden)return;
+  paintElectricity(electric,elapsed());
   electricFrame=requestAnimationFrame(animateElectricity);
  };
- v.onplaying=()=>{if(done||storyVisible||introVisible)return;start.hidden=true;clearTimeout(timer);timer=setTimeout(revealFinished,Math.max(750,((Number.isFinite(v.duration)?v.duration:duration)-v.currentTime)*1000+900));if(gateway){electric.hidden=false;cancelAnimationFrame(electricFrame);animateElectricity()}vibrate()};
- v.onended=revealFinished;v.onerror=revealFinished;v.onpause=stopHaptics;v.onwaiting=stopHaptics;
- v.muted=true;v.defaultMuted=true;v.playsInline=true;
+ const beginEffects=()=>{
+  clearTimeout(timer);
+  if(gateway){electric.hidden=false;cancelAnimationFrame(electricFrame);animateElectricity()}
+  vibrate();
+ };
+ // Every cinematic also has a silent, one-shot animated-image copy. If an OS or
+ // browser refuses media autoplay (or the video cannot load), play it automatically
+ // instead of requiring a second tap. Use the same duration and haptic clock.
+ const beginFallback=()=>{
+  if(!active()||mode==='image'||mode==='image-loading')return;
+  mode='image-loading';clearTimeout(timer);stopHaptics();cancelAnimationFrame(electricFrame);
+  clearVideoHandlers();v.pause();v.removeAttribute('src');v.load();v.hidden=true;electric.hidden=true;haptic.hidden=true;
+  fallback.hidden=false;
+  fallback.onload=()=>{
+   if(!active()||mode!=='image-loading')return;
+   mode='image';fallbackStart=performance.now();beginEffects();timer=setTimeout(revealFinished,duration*1000);
+  };
+  fallback.onerror=revealFinished;
+  timer=setTimeout(revealFinished,8000);
+  fallback.src=fallbackRevealName(fragment.name,gateway);
+ };
+ skip.onclick=revealFinished;continueReveal.onclick=finish;
+ haptic.onclick=()=>{haptic.hidden=true;vibrate()};
+ overlay.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();if(introVisible)return;if(!gateway&&!storyVisible)showStory();else finish()}};
+ v.onplaying=()=>{
+  if(!active()||!(mode==='video-loading'||mode==='video'))return;
+  mode='video';buffering=false;beginEffects();timer=setTimeout(revealFinished,Math.max(750,(duration-elapsed())*1000+1200));
+ };
+ v.onended=revealFinished;v.onerror=()=>{
+  if(mode==='video-loading')beginFallback();else if(mode==='video')revealFinished();
+ };
+ v.onpause=()=>{stopHaptics();haptic.hidden=true};
+ v.onwaiting=()=>{
+  buffering=true;stopHaptics();haptic.hidden=true;
+  if(mode==='video'){clearTimeout(timer);timer=setTimeout(revealFinished,8000)}
+ };
+ v.muted=true;v.defaultMuted=true;v.playsInline=true;v.autoplay=true;v.controls=false;
  const beginVideo=()=>{
   if(done)return;
   introVisible=false;intro.hidden=true;v.hidden=false;skip.hidden=false;
   overlay.classList.remove('gateway-intro-mode');
   if(gateway)overlay.classList.add('gateway-cinematic');
   if(reduce){if(gateway)finish();else showStory();return}
+  mode='video-loading';
+  document.addEventListener('visibilitychange',visibility);
+  // Set inline/muted autoplay before setting the source and try play immediately.
+  // Do not show a native or custom Play button if autoplay is rejected.
   v.src=gateway?GATEWAY_VIDEO:revealVideoName(fragment.name);
-  timer=setTimeout(revealFinished,duration*1000+3500);attemptPlay();
+  timer=setTimeout(beginFallback,4500);
+  try{const promise=v.play();promise?.catch(()=>{if(mode==='video-loading')beginFallback()})}
+  catch{beginFallback()}
  };
  if(gateway){
   introVisible=true;intro.hidden=false;v.hidden=true;skip.hidden=true;

@@ -1,4 +1,4 @@
-import {gatewaySweep,GATEWAY_OPEN_AT,GATEWAY_SWEEP_AT} from './reveal.js?v=7';
+import {gatewaySweep,GATEWAY_OPEN_AT,GATEWAY_SWEEP_AT} from './reveal.js?v=8';
 const TAU=Math.PI*2;
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};

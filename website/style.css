@@ -6,7 +6,7 @@ html.scan-opening main,html.scan-opening header.top{visibility:hidden}
 body.revealing{overflow:hidden}
 body.revealing main,body.revealing header.top{visibility:hidden}
 #shardReveal{position:fixed;inset:0;isolation:isolate;overflow:hidden;z-index:50;background:#080b17;color:#f3f6ff;display:flex;align-items:center;justify-content:center;outline:none}
-#shardVideo{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#shardVideo,#revealFallback{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
 .reveal-heading{position:absolute;top:max(54px,calc(env(safe-area-inset-top) + 30px));left:50%;transform:translateX(-50%);width:min(90%,400px);text-align:center;pointer-events:none}
 .reveal-heading p{font-size:11px;font-weight:750;letter-spacing:.21em;color:var(--shard-color,#fff);margin:0 0 8px;text-shadow:0 1px 12px #000}
 .reveal-heading h2{margin:0;font-size:clamp(36px,8vw,53px);font-weight:700;letter-spacing:-.055em;text-shadow:0 0 25px color-mix(in srgb,var(--shard-color,#fff) 35%,transparent),0 2px 8px #000}
@@ -21,7 +21,7 @@ body.revealing main,body.revealing header.top{visibility:hidden}
 .gateway-reveal .reveal-heading p {color:#e4d5ff}
 
 /* Fragment lore holds on the final image. The player decides when to continue. */
-#shardReveal.story-visible #shardVideo{filter:brightness(.76)}
+#shardReveal.story-visible #shardVideo,#shardReveal.story-visible #revealFallback{filter:brightness(.76)}
 #shardReveal.story-visible .reveal-heading{top:max(35px,calc(env(safe-area-inset-top) + 18px))}
 .fragment-story{position:absolute;top:max(128px,calc(env(safe-area-inset-top) + 108px));left:50%;transform:translateX(-50%);width:min(calc(100% - 28px),480px);max-height:calc(100% - 158px);overflow:auto;padding:clamp(18px,5vw,26px);border:1px solid color-mix(in srgb,var(--shard-color) 55%,#30334b);border-radius:20px;background:linear-gradient(145deg,#10172aeF,#080a16f2);box-shadow:0 0 32px color-mix(in srgb,var(--shard-color) 18%,transparent),0 10px 40px #000a;backdrop-filter:blur(12px);animation:story-in .38s ease-out both}
 .fragment-story>p{margin:0;color:#f2f3fc;font-size:clamp(16px,4.2vw,18px);line-height:1.55}
