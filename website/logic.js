@@ -16,10 +16,16 @@ export function sanitize(data){
  return {count:collected.length,collected,unlocked:collected.length===3&&data?.unlocked===true};
 }
 export const isCollected=(data,id)=>sanitize(data).collected.includes(normalizeId(id));
-// Follow the usual clue chain, skipping any fragments that have already been found.
-export function nextClue(data){
+// A chosen route can point to any missing shard, without collecting it.
+export function availableStartingClues(data){
+ const s=sanitize(data);return fragments.filter(t=>!s.collected.includes(t.id));
+}
+// Follow the selected clue if it is still missing; otherwise use the usual clue chain.
+export function nextClue(data,preferredClue){
  const s=sanitize(data);
  if(s.count===3)return tags[3];
+ const selected=availableStartingClues(s).find(t=>t.id===normalizeId(preferredClue));
+ if(selected)return selected;
  const last=fragments.findIndex(t=>t.id===s.collected.at(-1));
  for(let offset=1;offset<=3;offset++){
    const t=fragments[(last+offset)%3];
@@ -56,6 +62,7 @@ export function scan(data,id){
 // Preserve intentional demo mode; remove consumed checkpoint and referral tracking.
 export function cleanPlayerUrl(href){
  const url=new URL(href);
+ if(url.searchParams.has('tag'))url.searchParams.delete('start');
  for(const name of [...url.searchParams.keys()]){
    if(name==='tag'||name.toLowerCase().startsWith('utm_'))url.searchParams.delete(name);
  }

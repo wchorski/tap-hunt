@@ -1,11 +1,12 @@
-import {tags,fresh,sanitize,scan,cleanPlayerUrl,fragmentDescription,nextClue} from './logic.js?v=8';
+import {tags,fresh,sanitize,scan,cleanPlayerUrl,fragmentDescription,nextClue,availableStartingClues} from './logic.js?v=9';
 import {remainingVibration,revealVideoName,REVEAL_DURATION,SHARD_HAPTICS,GATEWAY_DURATION,GATEWAY_HAPTICS,GATEWAY_VIDEO,isNewGatewayUnlock,fallbackRevealName} from './reveal.js?v=8';
 import {paintElectricity} from './gateway-electric.js?v=8';
 const $=id=>document.getElementById(id);
 const demoMode=new URL(location.href).searchParams.get('demo')==='1';
 const key='taphunt-v1:'+ (demoMode?'demo':'player');
-let state=fresh(), saved=true;
-try{state=sanitize(JSON.parse(localStorage.getItem(key)||'null'))}catch{saved=false}
+const clueKey=key+':clue';
+let state=fresh(), saved=true, preferredClue='';
+try{state=sanitize(JSON.parse(localStorage.getItem(key)||'null'));preferredClue=localStorage.getItem(clueKey)||''}catch{saved=false}
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let toastTimer, cameraStream=null, cameraRequest=0, renderer=0, revealActive=false;
 const canvas=$('portal');
@@ -13,7 +14,7 @@ const ctx=canvas.getContext('2d');
 const random=(n)=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
 let time=0,lastTime=0;
 function notice(message){$('notice').textContent=message;$('notice').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$('notice').hidden=true},3800)}
-function persist(){try{localStorage.setItem(key,JSON.stringify(state));saved=true}catch{saved=false}$('saveStatus').innerHTML='<span></span> '+(saved?'Progress saved':'Session only')}
+function persist(){try{localStorage.setItem(key,JSON.stringify(state));if(preferredClue)localStorage.setItem(clueKey,preferredClue);else localStorage.removeItem(clueKey);saved=true}catch{saved=false}$('saveStatus').innerHTML='<span></span> '+(saved?'Progress saved':'Session only')}
 function updateEnergy(count){
  const track=$('energyTrack');
  track.dataset.charge=String(count);
@@ -33,7 +34,7 @@ function update(energyCount=state.count){
  $('stageTitle').textContent=state.unlocked?'You opened the gateway.':state.count===3?'The gateway is ready.':state.count?'The energy is returning.':'Something waits beyond.';
  $('stageDesc').textContent=state.unlocked?'Your hunt has unlocked the animated artwork.':state.count===3?'Follow the final clue and scan the last tag.':'The portal responds to three distinct energy signatures.';
  $('cameraBtn').hidden=!state.unlocked;
- const clue=nextClue(state);
+ const clue=nextClue(state,preferredClue);
  $('clueType').textContent=state.unlocked?'HUNT COMPLETE':state.count===3?'FINAL CLUE':state.count===0?'YOUR FIRST CLUE':'YOUR NEXT CLUE';
  $('clueStep').textContent=state.unlocked?'UNLOCKED':'CHECKPOINT 0'+(tags.indexOf(clue)+1);
  $('clueHeading').textContent=state.unlocked?'Dimension discovered.':clue.clueTitle;
@@ -196,7 +197,7 @@ function performScan(id){
    showReveal(tags[3],result.message,true,()=>{state=result.state;persist();update()});
    return;
  }
- state=result.state;persist();update(result.kind==='collect'?previous.count:state.count);
+ state=result.state;if(result.kind==='collect')preferredClue='';persist();update(result.kind==='collect'?previous.count:state.count);
  if(result.kind==='collect'){
    showReveal(tags.find(tag=>tag.id===result.fragmentId),result.message);
  }else{
@@ -207,14 +208,59 @@ function performScan(id){
 function checkpointUrl(id){const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('tag',id);return u.href}
 tags.forEach((tag,i)=>{const row=document.createElement('div');row.className='checkpoint';const title=document.createElement('b');title.textContent=tag.label;const controls=document.createElement('div');controls.className='checkpoint-buttons';const tap=document.createElement('button');tap.className='scan';tap.textContent='Test tap';tap.setAttribute('aria-label','Test tap '+tag.label);tap.onclick=()=>performScan(tag.id);const copy=document.createElement('button');copy.className='copy';copy.textContent='Copy URL';copy.setAttribute('aria-label','Copy URL for '+tag.label);copy.onclick=async()=>{const url=checkpointUrl(tag.id);try{await navigator.clipboard.writeText(url);notice('Checkpoint link copied.')}catch{window.prompt('Copy this checkpoint URL:',url)}};controls.append(tap,copy);row.append(title,controls);$('checkpoints').append(row)});
 $('testTools').hidden=!demoMode;
-const incoming=new URL(location.href).searchParams.get('tag');
+const entryUrl=new URL(location.href);
+const incoming=entryUrl.searchParams.get('tag');
+const welcomeRequested=!incoming&&entryUrl.searchParams.get('start')==='1';
 const clean=cleanPlayerUrl(location.href);
 if(clean!==location.href)history.replaceState({},'',clean);
-if(incoming)performScan(incoming);else update();
+const introUrl=new URL(location.href);introUrl.search='';if(demoMode)introUrl.searchParams.set('demo','1');introUrl.searchParams.set('start','1');
+$('introLink').href=introUrl.href;
+const routeSelect=$('startClue'),beginHunt=$('beginHunt');
+function updateWelcomeClue(){
+ const choices=availableStartingClues(state);
+ const selected=choices.find(t=>t.id===routeSelect.value);
+ const isReady=state.count===3;
+ const card=$('startClueCard');
+ const clue=selected||(isReady&&!state.unlocked?tags[3]:null);
+ card.hidden=!clue;beginHunt.disabled=!selected&&!isReady;
+ if(clue){
+  card.style.setProperty('--choice-color',clue.color);
+  $('startClueLabel').textContent=clue.name+' · '+(isReady?'Final clue':'Your clue');
+  $('startClueTitle').textContent=clue.clueTitle;$('startClueText').textContent=clue.clue;
+ }
+}
+function showWelcome(){
+ $('huntGame').hidden=true;$('huntWelcome').hidden=false;
+ document.body.classList.add('welcome-open');
+ document.documentElement.classList.remove('welcome-opening');
+ const choices=availableStartingClues(state);
+ routeSelect.replaceChildren(new Option('Select a fragment…',''));
+ for(const tag of choices)routeSelect.add(new Option(tag.name,tag.id));
+ if(choices.some(t=>t.id===preferredClue))routeSelect.value=preferredClue;
+ $('startSelectWrap').hidden=choices.length===0;
+ $('welcomeStatus').textContent=state.unlocked?'HUNT COMPLETE':state.count===3?'FINAL CLUE':state.count?'CONTINUE YOUR HUNT':'YOUR FIRST CLUE';
+ $('routeHeading').textContent=state.unlocked?'The Gateway is open.':state.count===3?'All three fragments found.':state.count?'Choose your next fragment.':'Choose your starting fragment.';
+ $('routeNote').textContent=state.unlocked?'Your unlocked artwork is still waiting for you.':state.count===3?'You are ready to solve the last clue.':state.count?'Choose any remaining fragment. Your collected fragments are saved.':'Where will your journey begin? Select one of the three fragments to reveal its clue.';
+ beginHunt.textContent=state.unlocked?'Return to Gateway':state.count?'Continue hunt':'Begin hunt';
+ $('welcomeProgress').hidden=state.count===0;
+ $('welcomeProgress').textContent=state.count+' of 3 fragments saved on this browser.';
+ tags.slice(0,3).forEach((t,i)=>drawCrystal($('welcome'+t.name),t.color,true,i));
+ updateWelcomeClue();
+}
+routeSelect.onchange=updateWelcomeClue;
+beginHunt.onclick=()=>{
+ const selected=availableStartingClues(state).find(t=>t.id===routeSelect.value);
+ if(state.count<3&&!selected)return;
+ preferredClue=selected?.id||'';persist();
+ const u=new URL(location.href);u.searchParams.delete('start');history.replaceState({},'',cleanPlayerUrl(u.href));
+ $('huntWelcome').hidden=true;$('huntGame').hidden=false;document.body.classList.remove('welcome-open');
+ update();requestAnimationFrame(()=>{if(!state.unlocked)$('clueHeading').scrollIntoView({block:'center',behavior:reduce?'auto':'smooth'})});
+};
+if(incoming)performScan(incoming);else if(welcomeRequested){showWelcome();update()}else update();
 persist();
 $('resetBtn').onclick=()=>{$('resetDialog').showModal()};
 $('cancelReset').onclick=()=>{$('resetDialog').close()};
-$('confirmReset').onclick=()=>{cameraRequest++;stopCamera();state=fresh();persist();update();$('resetDialog').close();notice('New hunt started.');};
+$('confirmReset').onclick=()=>{cameraRequest++;stopCamera();state=fresh();preferredClue='';persist();update();$('resetDialog').close();notice('New hunt started.');};
 function stopCamera(){cameraRequest++;if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null}$('camera').srcObject=null;$('camera').hidden=true;$('closeCamera').hidden=true;$('stage').classList.remove('camera-mode');$('stageLabel').textContent=state.unlocked?'Hunt complete':state.count+' of 3 signatures';$('cameraBtn').disabled=false}
 $('cameraBtn').onclick=async()=>{if(!state.unlocked||cameraStream)return;const request=++cameraRequest;$('cameraBtn').disabled=true;try{if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera not supported');const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});if(request!==cameraRequest||!state.unlocked){stream.getTracks().forEach(t=>t.stop());return}cameraStream=stream;$('camera').srcObject=stream;$('camera').hidden=false;await $('camera').play();$('stage').classList.add('camera-mode');$('closeCamera').hidden=false;$('stageLabel').textContent='Untracked camera preview';notice('Camera preview: artwork is overlaid, not anchored to a surface.')}catch(e){stopCamera();notice('Camera unavailable. Check browser permissions or use the animated artwork above.')}finally{$('cameraBtn').disabled=false}};
 $('closeCamera').onclick=stopCamera;
