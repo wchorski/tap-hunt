@@ -1,11 +1,12 @@
-import {tags,fresh,sanitize,scan} from './logic.js';
+import {tags,fresh,sanitize,scan,cleanPlayerUrl} from './logic.js?v=4';
+import {remainingVibration,revealVideoName,REVEAL_DURATION,SHARD_HAPTICS,GATEWAY_DURATION,GATEWAY_HAPTICS,GATEWAY_VIDEO,isNewGatewayUnlock} from './reveal.js?v=4';
 const $=id=>document.getElementById(id);
 const demoMode=new URL(location.href).searchParams.get('demo')==='1';
 const key='taphunt-v1:'+ (demoMode?'demo':'player');
 let state=fresh(), saved=true;
 try{state=sanitize(JSON.parse(localStorage.getItem(key)||'null'))}catch{saved=false}
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let toastTimer, cameraStream=null, cameraRequest=0, renderer=0;
+let toastTimer, cameraStream=null, cameraRequest=0, renderer=0, revealActive=false;
 const canvas=$('portal');
 const ctx=canvas.getContext('2d');
 const random=(n)=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
@@ -38,12 +39,74 @@ function update(){
  });
  if(!state.unlocked&&cameraStream)stopCamera();
 }
-function performScan(id){const result=scan(state,id);state=result.state;persist();update();notice(result.message);if(result.kind==='unlock' || result.kind==='collect'){try{navigator.vibrate?.(45)}catch{}}if(result.kind==='unlock')$('stage').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'})}
+function stopHaptics(){try{navigator.vibrate?.(0)}catch{}}
+function showReveal(fragment,message,gateway=false){
+ const duration=gateway?GATEWAY_DURATION:REVEAL_DURATION;
+ const vibrationPattern=gateway?GATEWAY_HAPTICS:SHARD_HAPTICS;
+ const returnToGame=()=>{notice(message);if(gateway)$('stage').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'})};
+ if(reduce){document.documentElement.classList.remove('scan-opening');returnToGame();return}
+ const overlay=$('shardReveal'),v=$('shardVideo'),skip=$('skipReveal'),start=$('startReveal'),haptic=$('hapticReveal');
+ const lastFocus=document.activeElement;let done=false,timer;
+ revealActive=true;
+ overlay.style.setProperty('--shard-color',fragment.color);
+ overlay.classList.toggle('gateway-reveal',gateway);
+ overlay.setAttribute('aria-label',gateway?'Gateway unlock reveal':'Fragment reveal');
+ $('revealLabel').textContent=gateway?'GATEWAY ACTIVATED':'FRAGMENT ACQUIRED';
+ $('revealName').textContent=gateway?'Hidden Dimension':fragment.name;
+ overlay.hidden=false;start.hidden=true;haptic.hidden=true;
+ document.body.classList.add('revealing');
+ document.documentElement.classList.remove('scan-opening');
+ document.querySelector('header.top').inert=true;document.querySelector('main').inert=true;
+ overlay.focus({preventScroll:true});
+ const finish=()=>{
+  if(done)return;done=true;revealActive=false;clearTimeout(timer);stopHaptics();
+  v.onplaying=v.onpause=v.onended=v.onerror=v.onwaiting=null;v.pause();v.removeAttribute('src');v.load();
+  overlay.hidden=true;document.body.classList.remove('revealing');
+  document.querySelector('header.top').inert=false;document.querySelector('main').inert=false;
+  document.documentElement.classList.remove('scan-opening');
+  if(lastFocus&&lastFocus!==document.body)lastFocus.focus?.({preventScroll:true});
+  returnToGame();
+ };
+ const vibrate=()=>{
+  if(done||typeof navigator.vibrate!=='function'||document.hidden||v.paused)return;
+  const pattern=remainingVibration(v.currentTime*1000,vibrationPattern);
+  if(!pattern.length)return;
+  if(navigator.userActivation?.hasBeenActive===false){haptic.hidden=false;return}
+  try{haptic.hidden=navigator.vibrate(pattern)!==false}catch{haptic.hidden=false}
+ };
+ const attemptPlay=()=>{
+  if(done)return;
+  try{const p=v.play();if(p?.catch)p.catch(()=>{if(done)return;start.hidden=false;clearTimeout(timer);timer=setTimeout(finish,duration*1000+1500)})}
+  catch{start.hidden=false;clearTimeout(timer);timer=setTimeout(finish,duration*1000+1500)}
+ };
+ skip.onclick=finish;start.onclick=()=>{start.hidden=true;attemptPlay()};haptic.onclick=()=>{haptic.hidden=true;vibrate()};
+ overlay.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();finish()}};
+ v.onplaying=()=>{if(done)return;start.hidden=true;clearTimeout(timer);timer=setTimeout(finish,Math.max(750,((Number.isFinite(v.duration)?v.duration:duration)-v.currentTime)*1000+900));vibrate()};
+ v.onended=finish;v.onerror=finish;v.onpause=stopHaptics;v.onwaiting=stopHaptics;
+ v.muted=true;v.defaultMuted=true;v.playsInline=true;
+ v.src=gateway?GATEWAY_VIDEO:revealVideoName(fragment.name);
+ timer=setTimeout(finish,duration*1000+3500);attemptPlay();
+}
+function performScan(id){
+ if(revealActive)return;
+ const previous=state,result=scan(previous,id);
+ state=result.state;persist();update();
+ if(result.kind==='collect'){
+   showReveal(tags[state.count-1],result.message);
+ }else if(isNewGatewayUnlock(previous,result)){
+   showReveal(tags[3],result.message,true);
+ }else{
+   document.documentElement.classList.remove('scan-opening');notice(result.message);
+   if(result.kind==='unlock'){$('stage').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'})}
+ }
+}
 function checkpointUrl(id){const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('tag',id);return u.href}
 tags.forEach((tag,i)=>{const row=document.createElement('div');row.className='checkpoint';const title=document.createElement('b');title.textContent=tag.label;const controls=document.createElement('div');controls.className='checkpoint-buttons';const tap=document.createElement('button');tap.className='scan';tap.textContent='Test tap';tap.setAttribute('aria-label','Test tap '+tag.label);tap.onclick=()=>performScan(tag.id);const copy=document.createElement('button');copy.className='copy';copy.textContent='Copy URL';copy.setAttribute('aria-label','Copy URL for '+tag.label);copy.onclick=async()=>{const url=checkpointUrl(tag.id);try{await navigator.clipboard.writeText(url);notice('Checkpoint link copied.')}catch{window.prompt('Copy this checkpoint URL:',url)}};controls.append(tap,copy);row.append(title,controls);$('checkpoints').append(row)});
 $('testTools').hidden=!demoMode;
 const incoming=new URL(location.href).searchParams.get('tag');
-if(incoming){performScan(incoming);const clean=new URL(location.href);clean.searchParams.delete('tag');history.replaceState({},'',clean.href)}else update();
+const clean=cleanPlayerUrl(location.href);
+if(clean!==location.href)history.replaceState({},'',clean);
+if(incoming)performScan(incoming);else update();
 persist();
 $('resetBtn').onclick=()=>{$('resetDialog').showModal()};
 $('cancelReset').onclick=()=>{$('resetDialog').close()};
@@ -51,7 +114,8 @@ $('confirmReset').onclick=()=>{cameraRequest++;stopCamera();state=fresh();persis
 function stopCamera(){cameraRequest++;if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null}$('camera').srcObject=null;$('camera').hidden=true;$('closeCamera').hidden=true;$('stage').classList.remove('camera-mode');$('stageLabel').textContent=state.unlocked?'Hunt complete':state.count+' of 3 signatures';$('cameraBtn').disabled=false}
 $('cameraBtn').onclick=async()=>{if(!state.unlocked||cameraStream)return;const request=++cameraRequest;$('cameraBtn').disabled=true;try{if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera not supported');const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});if(request!==cameraRequest||!state.unlocked){stream.getTracks().forEach(t=>t.stop());return}cameraStream=stream;$('camera').srcObject=stream;$('camera').hidden=false;await $('camera').play();$('stage').classList.add('camera-mode');$('closeCamera').hidden=false;$('stageLabel').textContent='Untracked camera preview';notice('Camera preview: artwork is overlaid, not anchored to a surface.')}catch(e){stopCamera();notice('Camera unavailable. Check browser permissions or use the animated artwork above.')}finally{$('cameraBtn').disabled=false}};
 $('closeCamera').onclick=stopCamera;
-window.addEventListener('pagehide',()=>{if(cameraStream)stopCamera()});
+window.addEventListener('pagehide',()=>{stopHaptics();if(cameraStream)stopCamera()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopHaptics()});
 function drawCrystal(c,color,found,index){const d=Math.min(2,devicePixelRatio||1),w=c.clientWidth||100,h=c.clientHeight||100;c.width=w*d;c.height=h*d;const x=c.getContext('2d');x.scale(d,d);x.translate(w/2,h/2);
  const scale=Math.min(w,h)*.39; x.scale(scale,scale);
  if(found){let g=x.createRadialGradient(0,0,0,0,0,1.15);g.addColorStop(0,color+'50');g.addColorStop(1,color+'00');x.fillStyle=g;x.fillRect(-1.2,-1.2,2.4,2.4)}
@@ -62,6 +126,7 @@ function drawCrystal(c,color,found,index){const d=Math.min(2,devicePixelRatio||1
 let w=0,h=0;
 function size(){const r=canvas.getBoundingClientRect();w=r.width;h=r.height;const d=Math.min(2,devicePixelRatio||1);if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0)}}
 function render(ts){
+ if(revealActive){renderer=requestAnimationFrame(render);return}
  size();if(!w||!h){renderer=requestAnimationFrame(render);return}
  if(!reduce){time+=Math.min(50,ts-lastTime||16)*.001}lastTime=ts;
  const unlocked=state.unlocked, camera=Boolean(cameraStream), t=time, power=state.count/3;
