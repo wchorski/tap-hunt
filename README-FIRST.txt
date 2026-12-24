@@ -1,11 +1,11 @@
 TAPHUNT | THE ZENITH CREATIVE
-Standalone NFC scavenger hunt — prototype v4 — cinematic final gateway reveal
+Standalone NFC scavenger hunt — prototype v7 — cinematic final gateway reveal
 ===========================================
 
 PURPOSE
 -------
 This package contains the mobile-friendly TapHunt web application, including
-the three collectible fragments, sequential clues, the locked final checkpoint,
+the three collectible fragments, any-order collection, adaptive clues, the locked final checkpoint,
 the animated gateway, three shard reveal videos, a seven-second gateway unlock video, a camera overlay preview
 and NFC checkpoint URLs.
 
@@ -27,10 +27,14 @@ INSTALLATION (FOR THE HOSTING ADMINISTRATOR)
      app.js
      logic.js
      reveal.js
+     gateway-electric.js
      media/shard-lumen.mp4
      media/shard-echo.mp4
      media/shard-ember.mp4
      media/gateway-unlock.mp4
+     media/socket-lumen.png
+     media/socket-echo.png
+     media/socket-ember.png
    The index.html file should sit directly in the subdomain's document root.
    Keep those files and the media folder together. Serve .js files as
    JavaScript and .mp4 files as video/mp4.
@@ -65,7 +69,7 @@ required. Back up the current site, then replace the contents of its
 document root with the contents of the new website folder, including
 reveal.js and the entire media folder. The NFC tag identifiers and URLs
 have not changed. The original browser storage key is retained, so
-existing progress remains. Version 4 includes cache-busting query strings
+existing progress remains. Version 7 includes cache-busting query strings
 for the changed stylesheet and app script. It also ignores accidental
 spaces or capitalization in checkpoint codes and removes referral tracking
 parameters from the address bar after loading. If a browser still shows the
@@ -83,7 +87,8 @@ replay the animation.
 The first successful final-tag scan after collecting all three shards plays
 a seven-second full-screen gateway reveal: kaleidoscopic plasma, three
 converging crystals and a luminous portal opening. Stronger timed haptics
-accompany the climax. An early final scan remains locked, and re-scanning an
+accompany the climax. The electric border stays inside the portrait stage
+when viewed on desktop and fits the phone viewport on mobile. An early final scan remains locked, and re-scanning an
 unlocked gateway does not repeat its video. Skip and reduced-motion settings
 also apply to the finale.
 
@@ -126,10 +131,12 @@ https://taphunt.thezenithcreative.com/?demo=1
 
 1. Open demo mode. Tap the final tag before collecting the fragments;
    confirm that it is locked.
-2. Try fragment 2 before fragment 1; confirm it is rejected.
-3. Simulate fragment 1, then fragment 2, then fragment 3. Each new fragment
+2. Try fragment 3 first; confirm that Ember is collected and the other
+   two fragments remain empty.
+3. Simulate the remaining tags in either order. Each new fragment
    should play a full-screen, muted five-second crystal video followed by
-   the updated interface. Try scanning a duplicate; confirm the count does
+   the description and a clue to a missing fragment before the interface.
+   Try scanning a duplicate; confirm the count does
    not increase and its reveal video does not replay.
 4. Verify the final clue appears only after all three are collected.
 5. Simulate the final tag. Confirm the seven-second cinematic plays, then
